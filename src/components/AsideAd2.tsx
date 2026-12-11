@@ -1,10 +1,10 @@
 import { arrayRand } from "@/utils/arrayRand.ts";
-import fresco from "@assets/Banners/Fresco.png";
-import joker from "@assets/Banners/joker.png";
-import kcas from "@assets/Banners/kcas.png";
-import love from "@assets/Banners/love.png";
-import xeon from "@assets/Banners/xeon.png";
-import { memo } from "react";
+import fresco from "@assets/Banners/Fresco.webp";
+import joker from "@assets/Banners/joker.webp";
+import kcas from "@assets/Banners/kcas.webp";
+import love from "@assets/Banners/love.webp";
+import xeon from "@assets/Banners/xeon.webp";
+import { memo, useMemo } from "react";
 
 export const AsideAd2 = memo(() => {
 
@@ -12,7 +12,7 @@ export const AsideAd2 = memo(() => {
         window.open('https://colorbit.ru?utm_source=rx4d', '_blank')
     }
 
-    const ad = arrayRand([
+    const ad = useMemo(() => arrayRand([
         {
             title: 'Фанат Зеонов?',
             body : <>
@@ -20,6 +20,8 @@ export const AsideAd2 = memo(() => {
                 Собирай компы для майнинга из ДНС, Али, Авито, и многое другое
             </>,
             image: xeon,
+            width: 640,
+            height: 323,
         },
         {
             title: 'Без ума от компов?',
@@ -28,6 +30,8 @@ export const AsideAd2 = memo(() => {
                 Это игра прямо в браузере, где Вам предстоит собирать компы из ДНС, Али и Авито...
             </>,
             image: love,
+            width: 640,
+            height: 360,
         },
         {
             title: 'Хочешь взорвать KCAS?',
@@ -36,6 +40,8 @@ export const AsideAd2 = memo(() => {
                 над компами, которые сами соберёте!
             </>,
             image: kcas,
+            width: 640,
+            height: 360,
         },
         {
             title: 'Жак Фреско',
@@ -43,6 +49,8 @@ export const AsideAd2 = memo(() => {
                 уже играет в <b>Colorbit</b>, а ты?
             </>,
             image: fresco,
+            width: 640,
+            height: 360,
         },
         {
             title: 'Помоги Джокеру',
@@ -51,15 +59,10 @@ export const AsideAd2 = memo(() => {
                 Как насчёт 1050ti?
             </>,
             image: joker,
+            width: 640,
+            height: 360,
         },
-        // {
-        //     title: 'Помоги Джокеру',
-        //     body: <>
-        //
-        //     </>,
-        //     image: '',
-        // }
-    ]);
+    ]), []);
 
     return (
         <div
@@ -83,6 +86,10 @@ export const AsideAd2 = memo(() => {
 
                 <img
                     src={ad.image}
+                    width={ad.width}
+                    height={ad.height}
+                    loading="lazy"
+                    decoding="async"
                     alt="Игра про майнинг и компы - Colorbit.ru"
                     className="ml-auto rounded-lg lg:w-full sm:w-72"
                 />

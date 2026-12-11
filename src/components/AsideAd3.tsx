@@ -1,8 +1,8 @@
-import pomelo1 from "@assets/Banners/pomelo1.png";
-import pomelo2 from "@assets/Banners/pomelo2.png";
-import pomelo3 from "@assets/Banners/pomelo3.png";
-import pomelo4 from "@assets/Banners/pomelo4.png";
-import pomelo5 from "@assets/Banners/pomelo5.png";
+import pomelo1 from "@assets/Banners/pomelo1.webp";
+import pomelo2 from "@assets/Banners/pomelo2.webp";
+import pomelo3 from "@assets/Banners/pomelo3.webp";
+import pomelo4 from "@assets/Banners/pomelo4.webp";
+import pomelo5 from "@assets/Banners/pomelo5.webp";
 import { memo, useEffect, useState } from "react";
 
 export const AsideAd3 = memo(() => {
@@ -52,6 +52,10 @@ export const AsideAd3 = memo(() => {
                         style={{ background: "#69a93f" }}>
                         <img
                             src={images[currentIndex]}
+                            width={560}
+                            height={995}
+                            loading="lazy"
+                            decoding="async"
                             alt="Pomelo - приложение для анализа состава продуктов по фото. Не экономьте на здоровье - выбирайте качественные продукты с Pomelo!"
                             className={`w-full h-full object-cover transition-opacity duration-300 ease-in-out ${isFading ? 'opacity-0' : 'opacity-100'}`}
                         />
@@ -89,6 +93,10 @@ export const AsideAd3 = memo(() => {
                                 <img
                                     key={screenshot}
                                     src={screenshot}
+                                    width={560}
+                                    height={995}
+                                    loading="lazy"
+                                    decoding="async"
                                     alt="Pomelo - приложение для анализа состава продуктов по фото. Не экономьте на здоровье - выбирайте качественные продукты с Pomelo!"
                                     className="md:w-64 w-48 rounded-lg shadow-lg"
                                 />
