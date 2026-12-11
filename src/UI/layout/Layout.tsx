@@ -1,43 +1,32 @@
 import React, { memo, PropsWithChildren } from "react";
-import {Header} from "./Header";
+import { Header } from "./Header";
 import Main from "./Main";
 import Footer from "./Footer";
-import {Aside} from "./Aside";
+import { Aside } from "./Aside";
+import { AsideAd1 } from "@components/AsideAd1.tsx";
 
-// import videoBg from "@assets/videos/bg.mp4";
-
-export const Layout: React.FC<PropsWithChildren> = memo(({children}) => {
+export const Layout: React.FC<PropsWithChildren> = memo(({ children }) => {
     return (
         <div
             className="scroll-container flex flex-col h-screen overflow-auto overflow-x-hidden bg-app"
         >
-
-            <Header/>
-
-            {/*<video*/}
-            {/*    autoPlay*/}
-            {/*    muted*/}
-            {/*    loop*/}
-            {/*    id="video-bg"*/}
-            {/*    className="absolute w-full h-full object-cover opacity-50 z-0 pointer-events-none"*/}
-            {/*>*/}
-            {/*    <source src={videoBg} type="video/mp4"/>*/}
-            {/*</video>*/}
+            <Header />
 
             <Main>
-                <div className="relative flex lg:flex-row flex-col-reverse">
+                <div className="relative layout-shell">
+                    <div className="layout-ad-primary">
+                        <AsideAd1 />
+                    </div>
 
-                    <Aside />
-
-                    <div className="max-w-4xl flex-1">
+                    <div className="layout-content">
                         {children}
                     </div>
 
+                    <Aside />
                 </div>
             </Main>
 
-            <Footer/>
-
+            <Footer />
         </div>
     );
 });
