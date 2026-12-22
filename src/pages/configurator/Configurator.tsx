@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState, memo } from 'react';
 import { Section } from "@UI/sections/Section";
 import { partTypes, PCItemData } from "./configuratorTypes";
 import { defaultPCItemData, PCConfig, PCConfigI } from "./PCConfig";
-import { shortURL } from "@/utils/shortURL"; // Imported from utils
+import { shortURL } from "@/utils/shortURL";
+import { decodeConfigFromURL, encodeConfigToURL } from "@/utils/configUrl";
 import { copyToClipboard } from "@/utils/copyToClipboard.ts";
 import toast from 'react-hot-toast';
 
@@ -23,32 +24,11 @@ interface AppMessage {
 const PCItem: React.FC<PCItemInterface> = ({ type, data, changeDataByType }) => {
     const itemData = data[type];
 
-    const changeFormHandler = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const changeFormHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
         const key = e.target.name as keyof PCItemData;
         const value = e.target.value;
 
-        // Set the long URL immediately so it doesn't disappear if shortener fails
         changeDataByType(type, { [key]: value });
-
-        // Auto-shorten link on paste
-        if (
-            key === 'link' &&
-            !value.includes('clck.ru') &&
-            value.includes('http') &&
-            value.length > "http://clck.ru".length
-        ) {
-            try {
-                const shortened = await shortURL(value);
-                if (shortened) {
-                    changeDataByType(type, { [key]: shortened });
-                } else {
-                    toast.error('Сокращение ссылок не работает из-за AdBlock');
-                }
-            } catch (error) {
-                console.error(error);
-                toast.error('Сокращение ссылок не работает из-за AdBlock');
-            }
-        }
     };
 
     const increaseQuantity = () => changeDataByType(type, { quantity: +itemData.quantity + 1 });
@@ -82,7 +62,7 @@ const PCItem: React.FC<PCItemInterface> = ({ type, data, changeDataByType }) => 
                         placeholder="Название товара"
                         autoComplete="off"
                         name="title"
-                        value={itemData.title.replaceAll('+', ' ')}
+                        value={itemData.title}
                         onChange={changeFormHandler}
                         title={type === "CPU" && /intel|интел|штеуд/i.test(itemData.title) ? "Лучше купи Ryzen" : ""}
                     />
@@ -134,36 +114,26 @@ const PCItem: React.FC<PCItemInterface> = ({ type, data, changeDataByType }) => 
     );
 };
 
-// --- URL PARSING UTILITY ---
-const getPCConfigFromURL = (): Partial<PCConfigI> => {
-    if (typeof window === 'undefined') return {}; // SSR protection
-
-    const data: any = {};
-    window.location.search
-        .slice(1)
-        .split("&")
-        .forEach(item => {
-            if (!item) return;
-            const [type, field, value] = decodeURIComponent(item).split(/@|=/);
-            if (!type || !field) return;
-
-            if (!data[type]) {
-                data[type] = { ...defaultPCItemData };
-            }
-            data[type][field] = value;
-        });
-
-    return data;
-};
-
 // --- MAIN COMPONENT ---
 const Configurator: React.FC = () => {
     const [data, setData] = useState<PCConfigI>(new PCConfig());
     const [hasCopied, setHasCopied] = useState(false);
+    const [isCopying, setIsCopying] = useState(false);
     const [alertMessage, setAlertMessage] = useState<AppMessage | null>(null);
 
     useEffect(() => {
-        setData(new PCConfig(getPCConfigFromURL()));
+        if (typeof window === 'undefined' || !window.location.search) return;
+
+        let cancelled = false;
+        decodeConfigFromURL(window.location.search).then((parsed) => {
+            if (!cancelled && Object.keys(parsed).length > 0) {
+                setData(new PCConfig(parsed));
+            }
+        });
+
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     const changeDataByType = useCallback((type: keyof typeof partTypes, newData: Partial<PCItemData>) => {
@@ -180,40 +150,36 @@ const Configurator: React.FC = () => {
     }, [data]);
 
     const copyLink = useCallback(async () => {
-        setAlertMessage(null); // Clear previous messages
-        const longURL = new URL(window.location.href);
-
-        Object.entries(data).forEach(([type, itemData]) => {
-            if (!itemData) return;
-            Object.entries(itemData).forEach(([key, value]) => {
-                if (value) longURL.searchParams.append(`${type}@${key}`, String(value));
-            });
-        });
+        setAlertMessage(null);
+        setIsCopying(true);
 
         try {
-            const shortLink = await shortURL(longURL.href);
+            const longURL = await encodeConfigToURL(data);
+            const shortLink = await shortURL(longURL);
 
             if (shortLink) {
                 copyToClipboard(shortLink);
             } else {
-                // Shortener failed (AdBlock or other issue)
-                copyToClipboard(longURL.href);
-                toast.error('Сокращение ссылок не работает из-за AdBlock');
+                copyToClipboard(longURL);
+                toast.error('Не удалось сократить ссылку — скопирована полная ссылка');
                 setAlertMessage({
-                    title: "Скопирована длинная ссылка",
-                    description: "Не удалось сократить ссылку, потому что сокращатель ссылок заблокирован вашим адблоком, но мы скопировали длинную ссылку.",
+                    title: "Скопирована полная ссылка",
+                    description: "Сервисы сокращения ссылок сейчас недоступны (или заблокированы AdBlock), но мы скопировали прямую сжатую ссылку на сборку — она работает без сокращателей и не отвалится.",
                     type: "warning"
                 });
             }
         } catch (error) {
             console.error(error);
-            copyToClipboard(longURL.href);
-            toast.error('Сокращение ссылок не работает из-за AdBlock');
+            const fallbackURL = await encodeConfigToURL(data);
+            copyToClipboard(fallbackURL);
+            toast.error('Не удалось сократить ссылку — скопирована полная ссылка');
             setAlertMessage({
-                title: "Скопирована длинная ссылка",
-                description: "Не удалось сократить ссылку, потому что сокращатель ссылок заблокирован вашим адблоком, но мы скопировали длинную ссылку.",
+                title: "Скопирована полная ссылка",
+                description: "Сервисы сокращения ссылок сейчас недоступны (или заблокированы AdBlock), но мы скопировали прямую сжатую ссылку на сборку — она работает без сокращателей и не отвалится.",
                 type: "warning"
             });
+        } finally {
+            setIsCopying(false);
         }
 
         setHasCopied(true);
@@ -244,10 +210,11 @@ const Configurator: React.FC = () => {
 
                 <div className="flex justify-between md:flex-row flex-col-reverse gap-5 items-center mt-7 pt-7 border-t border-app-dark">
                     <button
-                        className="py-2 px-3 rounded-lg font-bold text-xl text-app bg-gradient-to-r hover:to-gray-800 from-app-dark to-gray-600 text-center transition-all"
+                        className="py-2 px-3 rounded-lg font-bold text-xl text-app bg-gradient-to-r hover:to-gray-800 from-app-dark to-gray-600 text-center transition-all disabled:opacity-60"
                         onClick={copyLink}
+                        disabled={isCopying}
                     >
-                        {hasCopied ? 'Скопировано ✓' : 'Скопировать ссылку'}
+                        {isCopying ? 'Сокращаем...' : hasCopied ? 'Скопировано ✓' : 'Скопировать ссылку'}
                     </button>
 
                     <div className="text-3xl font-bold font-sans text-right">
