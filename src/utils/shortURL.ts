@@ -14,7 +14,7 @@ const NEXT_PROVIDER_DELAY_MS = 2000;
 // Limit for the whole call
 const TOTAL_TIMEOUT_MS = 10000;
 
-// Only services that redirect at once: da.gd, v.gd and similar show a warning page first
+// Links must not expire and should redirect at once. da.gd is last: it shows a warning page for fresh links
 const providers: ShortenerProvider[] = [
     {
         name: "clck.ru",
@@ -48,6 +48,14 @@ const providers: ShortenerProvider[] = [
             const data = (await res.json()) as { short_url?: string };
             if (!data.short_url) throw new Error("shrtr.top missing short_url");
             return data.short_url;
+        },
+    },
+    {
+        name: "da.gd",
+        shorten: async (url, signal) => {
+            const res = await fetch(`https://da.gd/s?url=${encodeURIComponent(url)}`, { signal });
+            if (!res.ok) throw new Error(`da.gd HTTP ${res.status}`);
+            return res.text();
         },
     },
 ];
