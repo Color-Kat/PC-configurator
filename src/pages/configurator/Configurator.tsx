@@ -5,6 +5,7 @@ import { defaultPCItemData, PCConfig, PCConfigI } from "./PCConfig";
 import { shortURL } from "@/utils/shortURL";
 import { decodeConfigFromURL, encodeConfigToURL } from "@/utils/configUrl";
 import { copyToClipboard } from "@/utils/copyToClipboard.ts";
+import { extractLink, parsePastedPrice } from "@/utils/productLink";
 import toast from 'react-hot-toast';
 
 // --- INTERFACES ---
@@ -39,8 +40,32 @@ const PCItem: React.FC<PCItemInterface> = ({ type, data, changeDataByType }) => 
     };
 
     const followLink = useCallback(() => {
-        if (itemData.link) window.open(itemData.link, '_blank')?.focus();
+        if (!itemData.link.trim()) return;
+
+        const url = extractLink(itemData.link);
+        if (url) window.open(url, '_blank', 'noopener');
+        else toast.error('Некорректная ссылка на товар');
     }, [itemData.link]);
+
+    // Shops share "Title + link" as one text, keep only the link
+    const pasteLink = (e: React.ClipboardEvent<HTMLInputElement>) => {
+        const text = e.clipboardData.getData('text');
+        const link = /https?:\/\//i.test(text) && extractLink(text);
+        if (!link) return;
+
+        e.preventDefault();
+        changeDataByType(type, { link });
+    };
+
+    // Number inputs reject or garble prices like "12 999 ₽"
+    const pastePrice = (e: React.ClipboardEvent<HTMLInputElement>) => {
+        const text = e.clipboardData.getData('text').trim();
+        const price = parsePastedPrice(text);
+        if (!price || price === text) return;
+
+        e.preventDefault();
+        changeDataByType(type, { price: Number(price) });
+    };
 
     return (
         <div className="w-full md:px-3 sm:px-1.5 py-4 grid md:grid-cols-5 gap-4">
@@ -75,6 +100,7 @@ const PCItem: React.FC<PCItemInterface> = ({ type, data, changeDataByType }) => 
                         autoComplete="off"
                         value={itemData.price || ''}
                         onChange={changeFormHandler}
+                        onPaste={pastePrice}
                     />
                 </div>
 
@@ -87,6 +113,7 @@ const PCItem: React.FC<PCItemInterface> = ({ type, data, changeDataByType }) => 
                         value={itemData.link}
                         name="link"
                         onChange={changeFormHandler}
+                        onPaste={pasteLink}
                     />
 
                     <div className="md:col-span-1 h-14 px-3 py-1 rounded-xl flex shadow bg-app bg-opacity-75 items-center">
@@ -124,16 +151,12 @@ const Configurator: React.FC = () => {
     useEffect(() => {
         if (typeof window === 'undefined' || !window.location.search) return;
 
-        let cancelled = false;
-        decodeConfigFromURL(window.location.search).then((parsed) => {
-            if (!cancelled && Object.keys(parsed).length > 0) {
-                setData(new PCConfig(parsed));
-            }
-        });
-
-        return () => {
-            cancelled = true;
-        };
+        const parsed = decodeConfigFromURL(window.location.search);
+        if (Object.keys(parsed).length > 0) {
+            setData(new PCConfig(parsed));
+        } else if (new URLSearchParams(window.location.search).has('d')) {
+            toast.error('Не удалось прочитать сборку: ссылка повреждена или обрезана', { id: 'broken-build-link' });
+        }
     }, []);
 
     const changeDataByType = useCallback((type: keyof typeof partTypes, newData: Partial<PCItemData>) => {
@@ -153,33 +176,30 @@ const Configurator: React.FC = () => {
         setAlertMessage(null);
         setIsCopying(true);
 
-        try {
-            const longURL = await encodeConfigToURL(data);
-            const shortLink = await shortURL(longURL);
+        const longURL = encodeConfigToURL(data);
+        const linkPromise = shortURL(longURL).then(shortLink => shortLink || longURL);
 
-            if (shortLink) {
-                copyToClipboard(shortLink);
-            } else {
-                copyToClipboard(longURL);
-                toast.error('Не удалось сократить ссылку — скопирована полная ссылка');
-                setAlertMessage({
-                    title: "Скопирована полная ссылка",
-                    description: "Сервисы сокращения ссылок сейчас недоступны (или заблокированы AdBlock), но мы скопировали прямую сжатую ссылку на сборку — она работает без сокращателей и не отвалится.",
-                    type: "warning"
-                });
-            }
-        } catch (error) {
-            console.error(error);
-            const fallbackURL = await encodeConfigToURL(data);
-            copyToClipboard(fallbackURL);
+        // Must be called before any await, see copyToClipboard
+        const isCopied = await copyToClipboard(linkPromise);
+        const link = await linkPromise;
+        setIsCopying(false);
+
+        if (!isCopied) {
+            setAlertMessage({
+                title: "Скопируйте ссылку вручную",
+                description: link,
+                type: "error"
+            });
+            return;
+        }
+
+        if (link === longURL) {
             toast.error('Не удалось сократить ссылку — скопирована полная ссылка');
             setAlertMessage({
                 title: "Скопирована полная ссылка",
                 description: "Сервисы сокращения ссылок сейчас недоступны (или заблокированы AdBlock), но мы скопировали прямую сжатую ссылку на сборку — она работает без сокращателей и не отвалится.",
                 type: "warning"
             });
-        } finally {
-            setIsCopying(false);
         }
 
         setHasCopied(true);
@@ -229,9 +249,9 @@ const Configurator: React.FC = () => {
                         alertMessage.type === 'error' ? 'bg-red-50 border-red-500 text-red-800' :
                         'bg-green-50 border-green-500 text-green-800'
                     }`}>
-                        <div>
+                        <div className="min-w-0">
                             <h3 className="font-bold text-lg">{alertMessage.title}</h3>
-                            <p className="text-sm mt-1 whitespace-pre-wrap max-w-lg" style={{textWrap: 'pretty'}}>{alertMessage.description}</p>
+                            <p className="text-sm mt-1 whitespace-pre-wrap break-words max-w-lg" style={{textWrap: 'pretty'}}>{alertMessage.description}</p>
                         </div>
                     </div>
                 )}

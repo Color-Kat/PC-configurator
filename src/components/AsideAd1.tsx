@@ -76,9 +76,12 @@ export const AsideAd1 = memo(() => {
         }
     };
 
-    const handleCopyPromo = (e: React.MouseEvent) => {
+    const handleCopyPromo = async (e: React.MouseEvent) => {
         e.stopPropagation();
-        copyToClipboard(PROMO_CODE);
+        if (!(await copyToClipboard(PROMO_CODE))) {
+            toast.error("Не удалось скопировать промокод");
+            return;
+        }
         setCopied(true);
         toast.success(`Промокод ${PROMO_CODE} скопирован`);
     };

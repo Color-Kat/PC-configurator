@@ -1,3 +1,4 @@
+import { deflateSync, inflateSync } from "fflate";
 import { partTypes, PCItemData } from "@pages/configurator/configuratorTypes";
 import { defaultPCItemData, PCConfigI } from "@pages/configurator/PCConfig";
 
@@ -30,36 +31,10 @@ const base64UrlToBytes = (str: string): Uint8Array => {
     return bytes;
 };
 
-const compressDeflateRaw = async (input: Uint8Array): Promise<Uint8Array | null> => {
-    const CS = (globalThis as unknown as { CompressionStream?: new (format: string) => TransformStream<Uint8Array, Uint8Array> }).CompressionStream;
-    if (!CS) return null;
-
-    const stream = new CS("deflate-raw");
-    const writer = stream.writable.getWriter();
-    writer.write(input);
-    writer.close();
-
-    const buffer = await new Response(stream.readable).arrayBuffer();
-    return new Uint8Array(buffer);
-};
-
-const decompressDeflateRaw = async (input: Uint8Array): Promise<Uint8Array | null> => {
-    const DS = (globalThis as unknown as { DecompressionStream?: new (format: string) => TransformStream<Uint8Array, Uint8Array> }).DecompressionStream;
-    if (!DS) return null;
-
-    const stream = new DS("deflate-raw");
-    const writer = stream.writable.getWriter();
-    writer.write(input);
-    writer.close();
-
-    const buffer = await new Response(stream.readable).arrayBuffer();
-    return new Uint8Array(buffer);
-};
-
 const isPartType = (key: string): key is PartType =>
     Object.prototype.hasOwnProperty.call(partTypes, key);
 
-export const encodeConfigToURL = async (data: PCConfigI, baseHref?: string): Promise<string> => {
+export const encodeConfigToURL = (data: PCConfigI, baseHref?: string): string => {
     const base = new URL(baseHref ?? `${window.location.origin}${window.location.pathname}`);
     base.search = "";
 
@@ -89,16 +64,13 @@ export const encodeConfigToURL = async (data: PCConfigI, baseHref?: string): Pro
 
     try {
         const rawBytes = new TextEncoder().encode(JSON.stringify(compact));
-        const compressed = await compressDeflateRaw(rawBytes);
-        if (compressed) {
-            base.searchParams.set("d", bytesToBase64Url(compressed));
-            return base.href;
-        }
+        base.searchParams.set("d", bytesToBase64Url(deflateSync(rawBytes, { level: 9 })));
+        return base.href;
     } catch (error) {
         console.warn("Failed to compress config URL, falling back to plain query params:", error);
     }
 
-    // Fallback for browsers without CompressionStream
+    // Fallback if compression failed
     (Object.keys(compact) as PartType[]).forEach((type) => {
         const entry = compact[type];
         if (!entry) return;
@@ -111,7 +83,7 @@ export const encodeConfigToURL = async (data: PCConfigI, baseHref?: string): Pro
     return base.href;
 };
 
-export const decodeConfigFromURL = async (search: string): Promise<Partial<PCConfigI>> => {
+export const decodeConfigFromURL = (search: string): Partial<PCConfigI> => {
     const params = new URLSearchParams(search);
     const result: Partial<PCConfigI> = {};
 
@@ -119,24 +91,21 @@ export const decodeConfigFromURL = async (search: string): Promise<Partial<PCCon
     if (compressedParam) {
         try {
             const bytes = base64UrlToBytes(compressedParam);
-            const decompressed = await decompressDeflateRaw(bytes);
-            if (decompressed) {
-                const parsed = JSON.parse(new TextDecoder().decode(decompressed)) as CompactConfig;
-                if (parsed && typeof parsed === "object") {
-                    Object.keys(parsed).forEach((key) => {
-                        if (!isPartType(key)) return;
-                        const entry = parsed[key];
-                        if (!entry || typeof entry !== "object") return;
-                        result[key] = {
-                            ...defaultPCItemData,
-                            title: typeof entry.t === "string" ? entry.t : "",
-                            link: typeof entry.l === "string" ? entry.l : "",
-                            price: Number(entry.p) || 0,
-                            quantity: Number(entry.q) || 1,
-                        };
-                    });
-                    return result;
-                }
+            const parsed = JSON.parse(new TextDecoder().decode(inflateSync(bytes))) as CompactConfig;
+            if (parsed && typeof parsed === "object") {
+                Object.keys(parsed).forEach((key) => {
+                    if (!isPartType(key)) return;
+                    const entry = parsed[key];
+                    if (!entry || typeof entry !== "object") return;
+                    result[key] = {
+                        ...defaultPCItemData,
+                        title: typeof entry.t === "string" ? entry.t : "",
+                        link: typeof entry.l === "string" ? entry.l : "",
+                        price: Number(entry.p) || 0,
+                        quantity: Number(entry.q) || 1,
+                    };
+                });
+                return result;
             }
         } catch (error) {
             console.error("Failed to decode compressed config from URL:", error);
