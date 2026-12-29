@@ -14,13 +14,25 @@ const NEXT_PROVIDER_DELAY_MS = 2000;
 // Limit for the whole call
 const TOTAL_TIMEOUT_MS = 10000;
 
+// Only services that redirect at once: da.gd, v.gd and similar show a warning page first
 const providers: ShortenerProvider[] = [
     {
-        name: "da.gd",
+        name: "clck.ru",
+        maxLength: 2000,
         shorten: async (url, signal) => {
-            const res = await fetch(`https://da.gd/s?url=${encodeURIComponent(url)}`, { signal });
-            if (!res.ok) throw new Error(`da.gd HTTP ${res.status}`);
+            const res = await fetch(`https://clck.ru/--?url=${encodeURIComponent(url)}`, { signal });
+            if (!res.ok) throw new Error(`clck.ru HTTP ${res.status}`);
             return res.text();
+        },
+    },
+    {
+        name: "is.gd",
+        shorten: async (url, signal) => {
+            const res = await fetch(`https://is.gd/create.php?format=json&url=${encodeURIComponent(url)}`, { signal });
+            if (!res.ok) throw new Error(`is.gd HTTP ${res.status}`);
+            const data = (await res.json()) as { shorturl?: string };
+            if (!data.shorturl) throw new Error("is.gd missing shorturl");
+            return data.shorturl;
         },
     },
     {
@@ -36,25 +48,6 @@ const providers: ShortenerProvider[] = [
             const data = (await res.json()) as { short_url?: string };
             if (!data.short_url) throw new Error("shrtr.top missing short_url");
             return data.short_url;
-        },
-    },
-    {
-        name: "is.gd",
-        shorten: async (url, signal) => {
-            const res = await fetch(`https://is.gd/create.php?format=json&url=${encodeURIComponent(url)}`, { signal });
-            if (!res.ok) throw new Error(`is.gd HTTP ${res.status}`);
-            const data = (await res.json()) as { shorturl?: string };
-            if (!data.shorturl) throw new Error("is.gd missing shorturl");
-            return data.shorturl;
-        },
-    },
-    {
-        name: "clck.ru",
-        maxLength: 2000,
-        shorten: async (url, signal) => {
-            const res = await fetch(`https://clck.ru/--?url=${encodeURIComponent(url)}`, { signal });
-            if (!res.ok) throw new Error(`clck.ru HTTP ${res.status}`);
-            return res.text();
         },
     },
 ];

@@ -43,7 +43,7 @@
     <meta name="msapplication-TileColor" content="#b91d47"/>
     <meta name="theme-color" content="#ffffff"/>
 
-    <!-- Fonts -->
+    <!-- Fonts and icons load without blocking: a hanging CDN must not leave a blank page -->
     <link
             rel="preconnect"
             href="https://fonts.googleapis.com"
@@ -57,12 +57,16 @@
     <link
             href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,700;1,600&family=Nunito:wght@400;600;700&family=Play:wght@400;700&family=Roboto:wght@300;400;500;700&family=Ubuntu+Mono&display=swap"
             rel="stylesheet"
+            media="print"
+            onload="this.media='all'"
             crossorigin="anonymous"
     />
 
     <!--  Icons  -->
     <link
             rel="stylesheet"
+            media="print"
+            onload="this.media='all'"
             href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css"
     />
 
